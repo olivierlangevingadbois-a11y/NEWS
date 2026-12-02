@@ -341,3 +341,63 @@ a.btn { text-decoration: none; display: inline-block; }
 .minimap.no-map .minimap-label { position: static; margin: 0; box-shadow: none; background: transparent; }
 .minimap.no-map { height: auto; padding: 14px 16px; }
 @media (max-width: 700px) { .minimap { height: 190px; } }
+
+/* Dernière heure, ordre des listes, heure de mise à jour */
+.list-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
+.list-head .section-title { margin: 0; }
+.list-head .sort { margin-left: auto; }
+.updated { font-size: .78rem; color: var(--text-3); }
+.updated.stale { color: var(--warn); }
+/* L'en-tête affiche déjà l'heure sur grand écran. */
+@media (min-width: 641px) { .updated { display: none; } }
+.kicker .new { color: #fff; background: #c2410c; font-weight: 700; font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; padding: 1px 6px; border-radius: 4px; }
+.latest { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid #c2410c; border-radius: var(--radius); padding: 12px 16px 6px; margin-bottom: 20px; }
+.latest-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 4px; }
+.latest h2 { display: flex; align-items: center; gap: 8px; margin: 0; font: 700 .78rem/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: #c2410c; }
+.latest .live { width: 8px; height: 8px; border-radius: 50%; background: #c2410c; animation: pulse-live 1.6s infinite; }
+@keyframes pulse-live { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .latest .live { animation: none; } }
+.latest ol { list-style: none; margin: 0; padding: 0; }
+.latest li { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr) auto; align-items: baseline; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
+.latest li:first-child { border-top: 0; }
+.latest time { font-size: .78rem; color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.latest li a { font: 600 .98rem/1.3 var(--serif); text-decoration: none; }
+.latest li a:hover { text-decoration: underline; }
+.latest .n { font-size: .76rem; color: var(--text-3); white-space: nowrap; }
+.link { border: 0; background: none; padding: 0; color: var(--accent); font-size: .82rem; cursor: pointer; }
+.link:hover { text-decoration: underline; }
+.more-list { width: 100%; padding: 12px; }
+:root[data-theme="dark"] .latest h2, :root[data-theme="dark"] .latest .live { color: #fb923c; }
+:root[data-theme="dark"] .latest .live, :root[data-theme="dark"] .latest { border-left-color: #fb923c; }
+:root[data-theme="dark"] .latest .live { background: #fb923c; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .latest h2 { color: #fb923c; }
+  :root:not([data-theme="light"]) .latest { border-left-color: #fb923c; }
+  :root:not([data-theme="light"]) .latest .live { background: #fb923c; }
+}
+
+/* Téléphones : plus d'histoires visibles sans défiler, cibles tactiles confortables */
+@media (max-width: 640px) {
+  main { padding: 14px 12px 40px; }
+  .topbar-inner { padding: 8px 12px; }
+  .icon-btn { width: 36px; height: 36px; }
+  .tabs { padding: 0 8px; }
+  .tabs a { padding: 10px 10px 12px; }
+  .story { padding: 14px; gap: 12px; }
+  .story h2, .story h3 { font-size: 1.06rem; margin: 4px 0 8px; }
+  .story.hero .body { padding: 14px 14px 16px; }
+  .story.hero h2 { font-size: 1.3rem; }
+  .story.hero .lead { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: .94rem; margin-bottom: 10px; }
+  .story.hero .thumb { aspect-ratio: 16 / 8; }
+  .meta { gap: 4px 10px; font-size: .8rem; }
+  .latest { padding: 10px 12px 4px; }
+  .latest li { grid-template-columns: 3rem minmax(0, 1fr); gap: 8px; padding: 7px 0; }
+  .latest li:nth-child(n+4) { display: none; }
+  .latest li a { font-size: .94rem; }
+  .latest .n { display: none; }
+  .list-head .sort { margin-left: 0; }
+  .seg button { padding: 7px 12px; }
+  .notice { font-size: .84rem; padding: 10px 12px; }
+  .refresh-banner { bottom: max(12px, env(safe-area-inset-bottom)); font-size: .86rem; }
+  .detail h1 { font-size: 1.5rem; }
+}

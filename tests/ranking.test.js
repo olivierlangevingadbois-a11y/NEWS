@@ -8,7 +8,7 @@ import { tagArticle } from '../src/pipeline/geo.js';
 // Cas signalé : un cessez-le-feu annoncé trois jours plus tôt restait en tête,
 // parce que les nouveaux articles sur l'Ukraine rejoignaient la même histoire.
 const now = Date.parse('2026-10-12T22:00:00Z');
-const sourcesById = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`s${i}`, {
+const sourcesById = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`s${i}`, {
   id: `s${i}`, country: i % 2 ? 'FR' : 'GB', bias: 0, fact: 'high', own: { type: 'private' }, paywall: 'free',
 }]));
 const article = (k, hoursAgo, title, description, lang = 'fr') => {
@@ -63,4 +63,45 @@ test('le titre d’une histoire suivie sur deux jours montre son développement 
   const [story] = stories([...day1, ...day2]);
   assert.equal(story.sourceCount, 6);
   assert.match(story.title, /bilan/);
+});
+
+// Cas signalé en décembre : « les nouvelles en haut sont vieilles, on ne voit pas
+// les nouvelles de dernière heure ». Une nouvelle qui éclate n'a que quelques
+// sources au début; elle doit passer devant la grosse histoire de la veille.
+const yesterday = Array.from({ length: 30 }, (_, k) => article(k, 10 + k * 0.4,
+  'Warren Buffett, géant de l’investissement et philanthrope, est mort à 96 ans',
+  'Le milliardaire américain, patron de Berkshire Hathaway, est décédé à Omaha.'));
+const breaking = [30, 31, 32, 33].map((k, i) => article(k, 0.2 + i * 0.25,
+  'Explosion dans une raffinerie de Montréal-Est : plusieurs blessés',
+  'Une forte explosion a secoué une raffinerie de Montréal-Est, les pompiers sont sur place.'));
+
+test('une nouvelle de dernière heure passe devant la grosse histoire de la veille', () => {
+  const ranked = stories([...yesterday, ...breaking]);
+  const now1 = ranked.findIndex((s) => s.title.includes('raffinerie'));
+  const old = ranked.findIndex((s) => s.title.includes('Buffett'));
+  assert.equal(ranked[now1].sourceCount, 4);
+  assert.equal(ranked[now1].recentSources, 4);
+  assert.ok(now1 < old, `dernière heure ${now1 + 1}e, histoire de la veille ${old + 1}e`);
+});
+
+test('une grosse histoire du jour reste devant une nouvelle de dernière heure', () => {
+  const today = Array.from({ length: 25 }, (_, k) => article(k, k * 0.25,
+    'Budget fédéral : Ottawa annonce un déficit de 60 milliards',
+    'Le gouvernement fédéral a déposé son budget, avec un déficit plus élevé que prévu.'));
+  const ranked = stories([...today, ...breaking]);
+  assert.match(ranked[0].title, /Budget/);
+});
+
+test('une histoire de deux jours cède sa place même si quelques médias y reviennent', () => {
+  // Douze médias il y a 30 à 40 h, deux qui y reviennent dans l'heure : moins
+  // qu'une histoire de ce matin couverte par huit médias.
+  const old = [...Array.from({ length: 12 }, (_, k) => article(k, 30 + k * 0.8,
+    'Inondations en Espagne : Valence sous les eaux',
+    'Des pluies torrentielles ont inondé la région de Valence, en Espagne.')),
+  ...[12, 13].map((k) => article(k, 0.5, 'Inondations en Espagne : Valence sous les eaux, le bilan', 'Des pluies torrentielles ont inondé la région de Valence, en Espagne.'))];
+  const morning = Array.from({ length: 8 }, (_, k) => article(20 + k, 4 + k * 0.4,
+    'Japon : la Banque du Japon relève ses taux pour la première fois depuis un an',
+    'La banque centrale japonaise a relevé son taux directeur à Tokyo.'));
+  const ranked = stories([...old, ...morning]);
+  assert.match(ranked[0].title, /Japon/);
 });

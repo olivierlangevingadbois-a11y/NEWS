@@ -5,7 +5,8 @@ import { locateStory } from './places.js';
 
 export const FACT_SCORE = { 'very-high': 5, high: 4, mostly: 3, mixed: 2, low: 1 };
 const BUCKETS = ['left', 'cleft', 'center', 'cright', 'right'];
-const HALF_LIFE_HOURS = 12;
+const HALF_LIFE_HOURS = 8;
+const BURST_HOURS = 3;
 
 export function biasBucket(source) {
   if (source.bias == null) return source.own?.type === 'state' ? 'state' : 'unrated';
@@ -103,18 +104,28 @@ export function buildStory(cluster, articles, sourcesById, regionScores, now) {
   }
 
   // Classement : chaque média compte selon l'âge de son article le plus récent
-  // (demi-vie de 12 h). Un seul nouvel article ne rajeunit pas toute une histoire
+  // (demi-vie de 8 h). Un seul nouvel article ne rajeunit pas toute une histoire
   // de plusieurs jours : seuls les médias qui en parlent maintenant comptent pleinement.
   const latestBySource = new Map();
   for (const it of items) {
     const t = Date.parse(it.a.published);
     if (!(latestBySource.get(it.a.sourceId) >= t)) latestBySource.set(it.a.sourceId, t);
   }
-  const decay = (t) => Math.pow(0.5, Math.max(0, now - t) / 3.6e6 / HALF_LIFE_HOURS);
+  const ageHours = (t) => Math.max(0, now - t) / 3.6e6;
+  const decay = (t) => Math.pow(0.5, ageHours(t) / HALF_LIFE_HOURS);
   const freshSources = [...latestBySource.values()].reduce((sum, t) => sum + decay(t), 0);
   const freshArticles = items.reduce((sum, it) => sum + decay(Date.parse(it.a.published)), 0);
+  // Élan : médias qui ont publié dans les 3 dernières heures. Une nouvelle qui
+  // éclate n'a que quelques sources au début; c'est leur rythme qui compte.
+  const burst = [...latestBySource.values()].filter((t) => ageHours(t) <= BURST_HOURS).length;
+  // Nouveauté : léger avantage pendant les 6 premières heures d'une histoire, puis,
+  // passé 12 h, l'histoire cède peu à peu sa place (× 0,65 à partir de 48 h), même
+  // si quelques médias y reviennent.
+  const sinceFirst = ageHours(first);
+  const novelty = sinceFirst <= 6 ? 1 + 0.15 * (1 - sinceFirst / 6)
+    : sinceFirst <= 12 ? 1 : Math.max(0.65, 1 - ((sinceFirst - 12) / 36) * 0.35);
   const regionBoost = primary === 'quebec' ? 1.3 : primary === 'canada' ? 1.12 : 1;
-  const score = (Math.log2(1 + freshSources) * 10 + Math.min(freshArticles, 30) * 0.3) * regionBoost;
+  const score = (Math.log2(1 + freshSources) * 10 + Math.log2(1 + burst) * 4 + Math.min(freshArticles, 30) * 0.3) * novelty * regionBoost;
 
   const firstUrl = [...items].sort((x, y) => Date.parse(x.a.published) - Date.parse(y.a.published) || x.a.url.localeCompare(y.a.url))[0].a.url;
 
@@ -137,6 +148,7 @@ export function buildStory(cluster, articles, sourcesById, regionScores, now) {
     places,
     keywords: cluster.keywords,
     sourceCount: unique.length,
+    recentSources: burst,
     articleCount: items.length,
     bias,
     blindspot: blindspot(bias),

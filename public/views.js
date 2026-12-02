@@ -1,6 +1,6 @@
 import {
   REGION_LABEL, REGION_ORDER, TOPIC_LABEL, TOPIC_ORDER, SUBTOPIC_LABEL, TOPIC_SUBTOPICS, BIAS, BIAS_BY_KEY, COUNTRY, OWNERSHIP, FACT, FACT_SCORE, PAYWALL,
-  bucketOf, sideOf, esc, safeUrl, fold, plural, placeLabel, timeAgo, store, biasBar, biasSummary, biasLegend, sideCounts,
+  bucketOf, sideOf, esc, safeUrl, fold, plural, placeLabel, timeAgo, shortAgo, sinceLabel, hoursSince, store, biasBar, biasSummary, biasLegend, sideCounts,
 } from './lib.js';
 
 // ---------- Filtres selon les préférences ----------
@@ -16,6 +16,35 @@ export function visibleArticles(story, ctx) {
 
 export function visibleStories(stories, ctx) {
   return stories.filter((s) => visibleArticles(s, ctx).length > 0);
+}
+
+// Ordre des listes : « importance » (classement du serveur) ou « plus récentes »
+// (date d'apparition de l'histoire : une vieille histoire qui reçoit un nouvel
+// article ne remonte pas).
+export function ordered(stories, ctx) {
+  if (ctx.prefs.sort !== 'recent') return stories;
+  return [...stories].sort((a, b) => Date.parse(b.firstSeen) - Date.parse(a.firstSeen));
+}
+
+const NEW_HOURS = 3;
+const isNew = (story) => hoursSince(story.firstSeen) <= NEW_HOURS;
+
+function sortToggle(ctx) {
+  const btn = (v, label) => `<button type="button" data-sort-stories="${v}" aria-pressed="${(ctx.prefs.sort === 'recent' ? 'recent' : 'score') === v}">${label}</button>`;
+  return `<div class="seg sort" role="group" aria-label="Ordre des histoires">${btn('score', 'Importance')}${btn('recent', 'Plus récentes')}</div>`;
+}
+
+// Heure de mise à jour, visible aussi sur mobile (l'en-tête la masque faute de place).
+function updatedLabel(ctx) {
+  return ctx.meta ? `<span class="updated" data-updated>Mis à jour ${esc(timeAgo(ctx.meta.generated))}</span>` : '';
+}
+
+// Nombre d'histoires affichées d'abord dans les longues listes, puis par tranches.
+const PAGE = 30;
+function paged(list, ctx, render) {
+  const limit = ctx.ui.limit || PAGE;
+  const more = list.length - limit;
+  return `${list.slice(0, limit).map(render).join('')}${more > 0 ? `<button type="button" class="btn more-list" data-more-stories>Voir ${Math.min(more, PAGE)} histoire${Math.min(more, PAGE) > 1 ? 's' : ''} de plus</button>` : ''}`;
 }
 
 // Titre affiché : le titre principal, ou le premier titre visible s'il est masqué par les filtres.
@@ -44,7 +73,14 @@ function kicker(story) {
   const parts = [];
   if (place || !theme) parts.push(`<span class="region">${esc(place || 'Monde')}</span>`);
   if (theme) parts.push(`<span class="topic">${esc(theme)}</span>`);
-  return `<div class="kicker">${parts.join('')}<span>${esc(timeAgo(story.updated))}</span></div>`;
+  // Une histoire suivie depuis longtemps dit depuis quand : son dernier article
+  // seul la ferait passer pour une nouvelle.
+  const when = isNew(story)
+    ? `<span class="new">Nouveau</span><span>${esc(timeAgo(story.firstSeen))}</span>`
+    : hoursSince(story.firstSeen) > 12
+      ? `<span title="Dernier article ${esc(timeAgo(story.updated))}">Suivie ${esc(sinceLabel(story.firstSeen))} · màj ${esc(timeAgo(story.updated))}</span>`
+      : `<span>${esc(timeAgo(story.updated))}</span>`;
+  return `<div class="kicker">${parts.join('')}${when}</div>`;
 }
 
 export function storyCard(story, ctx, { hero = false, headingLevel = 3 } = {}) {
@@ -85,14 +121,29 @@ function demoNotice(ctx) {
 
 // ---------- Accueil ----------
 
+// Dernière heure : les histoires apparues depuis 6 h, la plus récente d'abord,
+// pour qu'une nouvelle qui éclate soit visible avant d'avoir beaucoup de sources.
+function latestRail(stories, top, ctx) {
+  const list = stories.filter((s) => s.id !== top.id && hoursSince(s.firstSeen) <= 6)
+    .sort((a, b) => Date.parse(b.firstSeen) - Date.parse(a.firstSeen)).slice(0, 5);
+  if (!list.length) return '';
+  return `<section class="latest" aria-labelledby="latest-title">
+    <div class="latest-head"><h2 id="latest-title"><span class="live" aria-hidden="true"></span>Dernière heure</h2><button type="button" class="link" data-sort-stories="recent">Ordre chronologique →</button></div>
+    <ol>${list.map((s) => `<li><time datetime="${esc(s.firstSeen)}">${esc(shortAgo(s.firstSeen))}</time>
+      <a href="#/histoire/${esc(s.id)}">${esc(displayTitle(s, ctx))}</a>
+      <span class="n">${plural(s.sourceCount, 'source', 'sources')}</span></li>`).join('')}</ol>
+  </section>`;
+}
+
 export function renderHome(ctx) {
   const all = visibleStories(ctx.stories, ctx);
-  const multi = all.filter((s) => s.sourceCount >= 2);
-  if (!multi.length) return `${demoNotice(ctx)}<div class="empty">Aucune histoire pour le moment. Les flux sont peut-être en cours de récupération.</div>`;
+  const ranked = all.filter((s) => s.sourceCount >= 2);
+  if (!ranked.length) return `${demoNotice(ctx)}<div class="empty">Aucune histoire pour le moment. Les flux sont peut-être en cours de récupération.</div>`;
+  const multi = ordered(ranked, ctx);
   const [top, ...rest] = multi;
-  const blind = multi.filter((s) => s.blindspot).slice(0, 4);
-  const solitudes = multi.filter((s) => s.solitude).slice(0, 3);
-  const abroad = multi.filter((s) => s.foreign >= 2).sort((a, b) => b.foreign - a.foreign).slice(0, 3);
+  const blind = ranked.filter((s) => s.blindspot).slice(0, 4);
+  const solitudes = ranked.filter((s) => s.solitude).slice(0, 3);
+  const abroad = ranked.filter((s) => s.foreign >= 2).sort((a, b) => b.foreign - a.foreign).slice(0, 3);
 
   // Les blocs régionaux complètent la une sans répéter ce qui y figure déjà.
   const shown = new Set([top, ...rest.slice(0, 9)].map((s) => s.id));
@@ -115,7 +166,8 @@ export function renderHome(ctx) {
   return `${demoNotice(ctx)}
   <div class="layout">
     <div>
-      <h1 class="section-title">À la une</h1>
+      ${ctx.prefs.sort === 'recent' ? '' : latestRail(ranked, top, ctx)}
+      <div class="list-head"><h1 class="section-title">À la une</h1>${updatedLabel(ctx)}${sortToggle(ctx)}</div>
       <div class="stories">${storyCard(top, ctx, { hero: true })}${rest.slice(0, 9).map((s) => storyCard(s, ctx)).join('')}</div>
       <div style="margin-top:36px">${byRegion}${byTopic}</div>
     </div>
@@ -136,7 +188,7 @@ export function renderHome(ctx) {
 
 export function renderRegion(ctx, region) {
   const all = visibleStories(ctx.stories, ctx).filter((s) => s.regions.includes(region));
-  const multi = all.filter((s) => s.sourceCount >= 2);
+  const multi = ordered(all.filter((s) => s.sourceCount >= 2), ctx);
   const briefs = all.filter((s) => s.sourceCount === 1);
   const blind = multi.filter((s) => s.blindspot).slice(0, 5);
   const abroad = region === 'canada' || region === 'quebec' ? multi.filter((s) => s.foreign >= 2).slice(0, 5) : [];
@@ -153,7 +205,8 @@ export function renderRegion(ctx, region) {
   <div class="page-head"><h1>${esc(REGION_LABEL[region])}</h1><p>${esc(intros[region])}</p></div>
   <div class="layout">
     <div>
-      ${multi.length ? `<div class="stories">${multi.map((s, i) => storyCard(s, ctx, { hero: i === 0 && Boolean(s.image), headingLevel: 2 })).join('')}</div>` : '<div class="empty">Aucune histoire multi-sources pour cette région en ce moment.</div>'}
+      <div class="list-head">${updatedLabel(ctx)}${sortToggle(ctx)}</div>
+      ${multi.length ? `<div class="stories">${paged(multi, ctx, (s) => storyCard(s, ctx, { hero: s === multi[0] && Boolean(s.image), headingLevel: 2 }))}</div>` : '<div class="empty">Aucune histoire multi-sources pour cette région en ce moment.</div>'}
       ${briefsList(briefs, ctx)}
     </div>
     <aside class="side">
@@ -175,7 +228,7 @@ export function renderTopic(ctx, topic) {
   const subs = TOPIC_SUBTOPICS[topic];
   const sub = subs.includes(ctx.ui.subtopic) ? ctx.ui.subtopic : null;
   const all = visibleStories(ctx.stories, ctx).filter((s) => (s.topics || []).includes(topic) && (!sub || (s.subtopics || []).includes(sub)));
-  const multi = all.filter((s) => s.sourceCount >= 2);
+  const multi = ordered(all.filter((s) => s.sourceCount >= 2), ctx);
   const briefs = all.filter((s) => s.sourceCount === 1).slice(0, 40);
   const local = multi.filter((s) => s.regions.includes('quebec') || s.regions.includes('canada')).slice(0, 5);
   const blind = multi.filter((s) => s.blindspot).slice(0, 5);
@@ -185,10 +238,10 @@ export function renderTopic(ctx, topic) {
 
   return `${demoNotice(ctx)}
   <div class="page-head"><h1>${esc(TOPIC_LABEL[topic])}</h1><p>${esc(TOPIC_INTRO[topic])}</p></div>
-  ${subs.length ? `<div class="seg" role="group" aria-label="Sous-thème" style="margin-bottom:16px">${chip('', 'Tout')}${subs.map((k) => chip(k, SUBTOPIC_LABEL[k])).join('')}</div>` : ''}
   <div class="layout">
     <div>
-      ${multi.length ? `<div class="stories">${multi.map((s, i) => storyCard(s, ctx, { hero: i === 0 && Boolean(s.image), headingLevel: 2 })).join('')}</div>` : `<div class="empty">${esc(empty)}</div>`}
+      <div class="list-head">${subs.length ? `<div class="seg" role="group" aria-label="Sous-thème">${chip('', 'Tout')}${subs.map((k) => chip(k, SUBTOPIC_LABEL[k])).join('')}</div>` : ''}${updatedLabel(ctx)}${sortToggle(ctx)}</div>
+      ${multi.length ? `<div class="stories">${paged(multi, ctx, (s) => storyCard(s, ctx, { hero: s === multi[0] && Boolean(s.image), headingLevel: 2 }))}</div>` : `<div class="empty">${esc(empty)}</div>`}
       ${briefsList(briefs, ctx)}
     </div>
     <aside class="side">
@@ -363,7 +416,7 @@ export function renderSources(ctx) {
       <li><strong>Orientation.</strong> Chaque média reçoit une orientation de −3 (gauche) à +3 (droite), <em>relative au spectre politique de son pays</em> : le « centre » français n'est pas le « centre » américain. Ce sont des estimations éditoriales inspirées d'évaluations publiques (AllSides, Ad Fontes Media, Media Bias/Fact Check) et adaptées au contexte. Elles sont dans <code>config/sources.json</code> et peuvent être corrigées.</li>
       <li><strong>Médias d'État.</strong> Les médias contrôlés par un gouvernement autoritaire (TASS, Global Times) ne sont pas placés sur l'axe gauche-droite : ils forment une colonne à part, parce qu'ils relaient une ligne officielle.</li>
       <li><strong>Au-delà de la gauche et de la droite.</strong> Chaque histoire montre aussi la langue, le pays d'origine et le type de propriétaire des médias qui la couvrent, pour éviter de tout réduire à un seul axe.</li>
-      <li><strong>Classement.</strong> Une histoire monte selon le nombre de médias qui en parlent maintenant : chaque média compte selon l'âge de son article le plus récent (il pèse moitié moins après 12 heures). Une histoire de plusieurs jours qui reçoit un nouvel article ne repasse donc pas devant les nouvelles du jour, et son titre vient de ses articles les plus récents.</li>
+      <li><strong>Classement.</strong> Une histoire monte selon le nombre de médias qui en parlent maintenant : chaque média compte selon l'âge de son article le plus récent (il pèse moitié moins après 8 heures). Une nouvelle qui éclate est favorisée par le nombre de médias qui la couvrent depuis 3 heures, et une histoire suivie depuis plus de 12 heures cède peu à peu sa place, même si quelques médias y reviennent. Le titre vient des articles les plus récents. « Plus récentes » trie plutôt par date d'apparition, et l'encadré « Dernière heure » montre les histoires des 6 dernières heures.</li>
       <li><strong>Régions.</strong> Une histoire va dans la section de chaque lieu que ses articles citent, et toujours dans celle du lieu affiché sur le globe. La rubrique d'un flux (par exemple « Afrique ») ou le pays d'un média ne servent que si aucun article de l'histoire ne nomme de lieu. L'Amérique latine n'a pas encore de section : ces histoires restent dans « À la une ».</li>
       <li><strong>Thèmes.</strong> Sciences, intelligence artificielle et environnement sont repérés par un vocabulaire bilingue et par les flux des médias spécialisés. Une histoire peut être à la fois « Québec » et « Environnement ». Dans un article sur une catastrophe naturelle, les mots comme « dévastateur » décrivent les faits : ils ne comptent pas dans le ton.</li>
       <li><strong>Ton par article.</strong> Le ton est évalué pour chaque titre, pas pour le média : un titre factuel d'un média partisan n'est pas pénalisé, et un titre sensationnaliste est signalé où qu'il soit publié.</li>
@@ -461,5 +514,5 @@ export function renderSearch(ctx, q) {
     return terms.every((t) => hay.includes(t));
   });
   return `<div class="page-head"><h1>« ${esc(q)} »</h1><p>${plural(results.length, 'histoire trouvée', 'histoires trouvées')} dans les ${ctx.meta?.windowHours || 72} dernières heures.</p></div>
-    ${results.length ? `<div class="stories">${results.map((s) => storyCard(s, ctx, { headingLevel: 2 })).join('')}</div>` : '<div class="empty">Aucun résultat. Essayez un nom propre ou un lieu.</div>'}`;
+    ${results.length ? `<div class="stories">${paged(results, ctx, (s) => storyCard(s, ctx, { headingLevel: 2 }))}</div>` : '<div class="empty">Aucun résultat. Essayez un nom propre ou un lieu.</div>'}`;
 }
