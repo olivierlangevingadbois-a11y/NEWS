@@ -9,7 +9,7 @@ const ctx = {
   sources: [],
   sourcesById: {},
   meta: null,
-  prefs: { lang: 'fr-first', hidePaywall: false, theme: 'auto', ...store.get('prefs', {}) },
+  prefs: { lang: 'fr-first', hidePaywall: false, theme: 'auto', sort: 'score', ...store.get('prefs', {}) },
   ui: {},
   pending: null,
 };
@@ -139,6 +139,7 @@ window.addEventListener('hashchange', () => {
   ctx.ui.storyLang = 'all';
   ctx.ui.expanded = {};
   ctx.ui.subtopic = null;
+  ctx.ui.limit = 0;
   render();
   window.scrollTo(0, 0);
   main.focus({ preventScroll: true });
@@ -165,6 +166,19 @@ main.addEventListener('click', (e) => {
   const subtopic = e.target.closest('[data-subtopic]');
   if (subtopic) {
     ctx.ui.subtopic = subtopic.dataset.subtopic || null;
+    render({ keepScroll: true });
+  }
+
+  const sortBtn = e.target.closest('[data-sort-stories]');
+  if (sortBtn) {
+    ctx.prefs.sort = sortBtn.dataset.sortStories;
+    store.set('prefs', ctx.prefs);
+    ctx.ui.limit = 0;
+    render({ keepScroll: true });
+  }
+
+  if (e.target.closest('[data-more-stories]')) {
+    ctx.ui.limit = (ctx.ui.limit || 30) + 30;
     render({ keepScroll: true });
   }
 
@@ -245,6 +259,10 @@ function renderStatus() {
   const stale = age > 90;
   el.innerHTML = `<span class="dot${stale ? ' stale' : ''}"></span>${stale ? 'Dernière mise à jour' : 'Mis à jour'} ${esc(timeAgo(ctx.meta.generated))}`;
   el.title = `${ctx.meta.feeds.ok}/${ctx.meta.feeds.total} flux récupérés · ${ctx.meta.articleCount} articles`;
+  for (const u of main.querySelectorAll('[data-updated]')) {
+    u.textContent = `${stale ? 'Dernière mise à jour' : 'Mis à jour'} ${timeAgo(ctx.meta.generated)}`;
+    u.classList.toggle('stale', stale);
+  }
 }
 
 function showPending() {
@@ -266,18 +284,36 @@ function applyPending() {
 }
 document.getElementById('refresh-btn').addEventListener('click', () => { applyPending(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
 
-async function poll() {
+// Retour sur un onglet resté ouvert (téléphone qui ressort la page d'hier, onglet
+// en arrière-plan) : on affiche tout de suite la une à jour au lieu d'un bandeau
+// facile à manquer. Pendant la lecture, on propose seulement, pour ne rien
+// déplacer sous le doigt. Une page d'histoire n'est jamais remplacée.
+const canApplyNow = (returning) => document.hidden || (returning && route().name !== 'histoire' && !dialog.open);
+
+async function poll({ returning = false } = {}) {
   try {
     const meta = await getJson('data/meta.json');
     if (ctx.meta && meta.generated !== ctx.meta.generated && meta.generated !== ctx.pending?.meta.generated) {
       ctx.pending = await loadAll();
-      // Onglet en arrière-plan : on applique sans déranger; sinon on propose.
-      if (document.hidden) applyPending(); else showPending();
     }
+    if (!ctx.pending) return;
+    if (canApplyNow(returning)) {
+      const scrolled = window.scrollY > 0 && !document.hidden;
+      applyPending();
+      if (scrolled) window.scrollTo(0, 0);
+    } else showPending();
   } catch { /* réseau indisponible : on réessaiera */ }
 }
 
-document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+// Un coup d'œil ailleurs ne compte pas : seulement après 10 minutes d'absence.
+let hiddenAt = Date.now();
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else poll({ returning: Date.now() - hiddenAt > 10 * 60 * 1000 });
+});
+// Safari et Chrome mobiles restaurent parfois la page entière depuis leur cache
+// (bouton Retour, réouverture de l'onglet) sans recharger les données.
+window.addEventListener('pageshow', (e) => { if (e.persisted) { renderStatus(); poll({ returning: true }); } });
 
 // ---------- Démarrage ----------
 

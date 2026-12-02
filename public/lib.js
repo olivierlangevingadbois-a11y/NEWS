@@ -76,6 +76,21 @@ export function timeAgo(iso, now = Date.now()) {
   return d === 1 ? 'hier' : `il y a ${d} j`;
 }
 
+// « 5 min », « 3 h » : version courte pour les colonnes étroites.
+export const shortAgo = (iso, now = Date.now()) => {
+  const min = Math.max(1, Math.round((now - Date.parse(iso)) / 60000));
+  return min < 60 ? `${min} min` : `${Math.round(min / 60)} h`;
+};
+
+// « Depuis hier », « depuis 30 h » : depuis quand une histoire est suivie.
+export function sinceLabel(iso, now = Date.now()) {
+  const h = Math.round((now - Date.parse(iso)) / 3.6e6);
+  if (h < 24) return `depuis ${h} h`;
+  const d = Math.round(h / 24);
+  return d === 1 ? 'depuis hier' : `depuis ${d} j`;
+}
+export const hoursSince = (iso, now = Date.now()) => (now - Date.parse(iso)) / 3.6e6;
+
 // Stockage local : peut être indisponible (navigation privée, blocage), jamais bloquant.
 export const store = {
   get(key, fallback) {

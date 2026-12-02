@@ -171,7 +171,10 @@ async function main() {
   const anchored = located.filter((st) => st.place.anchor).length;
   console.log(`Globe : ${located.length}/${multi.length} histoires localisées (${Math.round((100 * located.length) / (multi.length || 1))} %) — ${Object.entries(byKind).map(([k, n]) => `${n} ${k}`).join(', ')}; ${anchored} posées sur une capitale ou la ville principale d'une région`);
   // Échantillon lisible dans les journaux de GitHub Actions pour vérifier les lieux retenus.
-  for (const st of multi.slice(0, 25)) console.log(`  ${(st.place ? `${st.place.name} (${st.place.kind}${st.place.anchor ? ` → ${st.place.anchor}` : ''})` : '—').padEnd(40)} ← ${st.title.slice(0, 90)}`);
+  // L'âge (depuis la première mention / le dernier article) et le nombre de médias des 3 dernières
+  // heures permettent de vérifier que la une n'est pas faite de vieilles histoires.
+  const hAgo = (iso) => `${Math.round((now - Date.parse(iso)) / 3.6e6)} h`;
+  for (const st of multi.slice(0, 25)) console.log(`  ${(st.place ? `${st.place.name} (${st.place.kind}${st.place.anchor ? ` → ${st.place.anchor}` : ''})` : '—').padEnd(40)} ${`${st.sourceCount} src, ${st.recentSources} <3 h, ${hAgo(st.firstSeen)}/${hAgo(st.updated)}`.padEnd(26)} ← ${st.title.slice(0, 80)}`);
 }
 
 main().catch((err) => {
