@@ -5,7 +5,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fetchAll, canonicalUrl } from './pipeline/fetch.js';
+import { fetchAll } from './pipeline/fetch.js';
+import { mergeArticles } from './pipeline/merge.js';
 import { detectLanguage } from './pipeline/text.js';
 import { tagArticle, REGIONS } from './pipeline/geo.js';
 import { scoreTone } from './pipeline/tone.js';
@@ -64,28 +65,8 @@ async function main() {
 
   // 2. Fusion avec l'état précédent (les flux ne gardent que les derniers items)
   const state = DEMO ? { articles: [] } : readJson(path.join(STATE, 'articles.json'), { articles: [] });
-  const cutoff = now - WINDOW_HOURS * 3.6e6;
-  const byUrl = new Map();
-  for (const a of state.articles) if (Date.parse(a.published) >= cutoff && sourcesById[a.sourceId]) byUrl.set(a.url, a);
-  for (const raw of fetched) {
-    const url = canonicalUrl(raw.url);
-    const prev = byUrl.get(url);
-    let published = Date.parse(raw.published);
-    if (!Number.isFinite(published)) published = prev ? Date.parse(prev.published) : now;
-    published = Math.min(published, now);
-    if (published < cutoff) continue;
-    byUrl.set(url, { ...raw, url, published: new Date(published).toISOString() });
-  }
-  // Même titre, même source (republication sous une autre URL) : on garde un seul exemplaire.
-  const seenTitles = new Set();
-  const articles = [...byUrl.values()]
-    .sort((a, b) => Date.parse(a.published) - Date.parse(b.published))
-    .filter((a) => {
-      const key = `${a.sourceId}|${a.title.toLowerCase()}`;
-      if (seenTitles.has(key)) return false;
-      seenTitles.add(key);
-      return true;
-    });
+  const { articles, redated } = mergeArticles(state.articles, fetched, { now, windowHours: WINDOW_HOURS, sourcesById });
+  if (redated) console.log(`Dates : ${redated} articles re-datés par leur flux, date d'origine conservée`);
 
   for (const a of articles) {
     const source = sourcesById[a.sourceId];
