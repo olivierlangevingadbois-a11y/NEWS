@@ -111,6 +111,7 @@ src/build.js             Orchestration : récupère → fusionne l'historique �
 src/pipeline/fetch.js    Lecture RSS / Atom / RDF, concurrence bornée, rapport de santé des flux
 src/pipeline/text.js     Normalisation bilingue FR/EN (lexique commun, noms propres, racinisation)
 src/pipeline/cluster.js  TF-IDF + regroupement agglomératif à liaison moyenne (histoires FR + EN réunies)
+src/pipeline/merge.js    Fusion avec l'historique des 72 h (une date re-datée par le flux garde sa valeur d'origine)
 src/pipeline/geo.js      Sections régionales (lieux du répertoire, institutions, personnalités)
 src/pipeline/topics.js   Thèmes : sciences (espace, santé), IA, environnement (catastrophes naturelles)
 src/pipeline/places.js   Lieu de chaque histoire pour le globe (répertoire config/gazetteer.json)
@@ -130,6 +131,7 @@ public/                  Site statique sans cadriciel (HTML, CSS, modules JS)
 - **Classement.** Nombre de médias qui en parlent *maintenant* : chacun compte selon l'âge de son article le plus récent (demi-vie de 8 h). S'y ajoutent l'**élan** (médias qui en ont parlé dans les 3 dernières heures), pour qu'une nouvelle qui éclate passe devant avant d'avoir beaucoup de sources, et la **nouveauté** : léger avantage pendant les 6 premières heures, puis, passé 12 h, l'histoire cède peu à peu sa place (× 0,65 à 48 h), même si quelques médias y reviennent. Léger avantage pour le Québec et le Canada.
 - **Dernière heure.** La une montre aussi les histoires apparues depuis 6 h, la plus récente d'abord, et chaque liste peut être triée par importance ou par ordre chronologique (date d'apparition de l'histoire). Les histoires de moins de 3 h portent la mention « Nouveau »; celles suivies depuis plus de 12 h l'indiquent (« Suivie depuis hier »).
 - **Pages ouvertes.** Elles vérifient les nouveautés toutes les 2 minutes. Pendant la lecture, un bandeau propose d'afficher la mise à jour. Au retour sur un onglet resté ouvert plus de 10 minutes (ou restauré par le navigateur d'un téléphone), la une à jour s'affiche directement.
+- **Dates.** Quand un média modifie un article, son flux change souvent la date. Prisme garde la date de première publication, pour qu'un article de lundi ne redevienne pas « frais » mercredi.
 - **Histoires suivies sur plusieurs jours.** Deux articles publiés à plus d'un jour d'écart doivent se ressembler davantage pour être regroupés, pour qu'un grand sujet (l'Ukraine, Trump) ne devienne pas une seule histoire de 72 h. Le titre affiché est pris parmi les articles des 18 dernières heures de l'histoire.
 
 ## Ajuster les sources
