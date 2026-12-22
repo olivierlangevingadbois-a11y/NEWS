@@ -28,6 +28,7 @@
     "Melbourne|AU": ["Melbourne"], "Canberra|AU": ["Canberra"], "Auckland|NZ": ["Auckland"], "Wellington|NZ": ["Wellington"], "Nouméa|NC": ["Nouméa", "Noumea"],
     "Papeete|PF": ["Papeete"], "Gaza|PS": ["Gaza"], "Doha|QA": ["Doha"], "Dubai|AE": ["Dubaï", "Dubai"], "Abu Dhabi|AE": ["Abou Dhabi"],
     "Washington, D.C.|US": ["Washington", "Washington DC", "Washington D.C."], "Los Angeles|US": ["Los Angeles"], "San Francisco|US": ["San Francisco"],
+    "Newcastle upon Tyne|GB": ["Newcastle"], "Zürich|CH": ["Zurich"], "Luzern|CH": ["Lucerne"], "Sankt Gallen|CH": ["Saint-Gall"], "Leuven|BE": ["Louvain"], "Mechelen|BE": ["Malines"], "Kortrijk|BE": ["Courtrai"], "Ostend|BE": ["Ostende"],
     "Bern|CH": ["Berne", "Bern"], "Yerevan|AM": ["Erevan", "Yerevan"], "Nicosia|CY": ["Nicosie", "Nicosia"], "Nur-Sultan|KZ": ["Astana", "Nur-Sultan", "Noursoultan"],
     "Tashkent|UZ": ["Tachkent", "Tashkent"], "Ulan Bator|MN": ["Oulan-Bator", "Ulaanbaatar", "Ulan Bator"], "Muscat|OM": ["Mascate", "Muscat"],
     "Dushanbe|TJ": ["Douchanbé", "Dushanbe"], "Bishkek|KG": ["Bichkek", "Bishkek"], "Ashgabat|TM": ["Achgabat", "Ashgabat"], "Male|MV": ["Malé"],
@@ -36,16 +37,16 @@
 
   "lang": {
     "$comment": "Noms dont le sens dépend de la langue de l'article.",
-    "fr": { "Mexico": "Mexico City|MX" },
+    "fr": { "Mexico": "Mexico City|MX", "Brest": "Brest|FR", "Saint-Denis": "Saint-Denis|FR" },
     "en": { "Mexico": "country:MX" }
   },
 
   "admin": {
     "$comment": "Provinces et États : nom GeoNames (pays|nom anglais) vers nom français et alias.",
-    "CA|Quebec": ["Québec"], "CA|British Columbia": ["Colombie-Britannique"], "CA|Nova Scotia": ["Nouvelle-Écosse"], "CA|New Brunswick": ["Nouveau-Brunswick"],
-    "CA|Newfoundland and Labrador": ["Terre-Neuve-et-Labrador", "Terre-Neuve", "Newfoundland"], "CA|Prince Edward Island": ["Île-du-Prince-Édouard"],
-    "CA|Northwest Territories": ["Territoires du Nord-Ouest"], "CA|Ontario": ["Ontario"], "CA|Alberta": ["Alberta"], "CA|Manitoba": ["Manitoba"],
-    "CA|Saskatchewan": ["Saskatchewan"], "CA|Yukon": ["Yukon"], "CA|Nunavut": ["Nunavut"],
+    "CA|Quebec": ["Québec", "Que."], "CA|British Columbia": ["Colombie-Britannique", "B.C."], "CA|Nova Scotia": ["Nouvelle-Écosse", "N.S."], "CA|New Brunswick": ["Nouveau-Brunswick", "N.B."],
+    "CA|Newfoundland and Labrador": ["Terre-Neuve-et-Labrador", "Terre-Neuve", "Newfoundland", "N.L."], "CA|Prince Edward Island": ["Île-du-Prince-Édouard", "P.E.I."],
+    "CA|Northwest Territories": ["Territoires du Nord-Ouest", "N.W.T."], "CA|Ontario": ["Ontario", "Ont."], "CA|Alberta": ["Alberta", "Alta."], "CA|Manitoba": ["Manitoba", "Man."],
+    "CA|Saskatchewan": ["Saskatchewan", "Sask."], "CA|Yukon": ["Yukon"], "CA|Nunavut": ["Nunavut"],
     "US|California": ["Californie"], "US|North Carolina": ["Caroline du Nord"], "US|South Carolina": ["Caroline du Sud"], "US|North Dakota": ["Dakota du Nord"],
     "US|South Dakota": ["Dakota du Sud"], "US|Florida": ["Floride"], "US|Georgia": ["Géorgie"], "US|Louisiana": ["Louisiane"], "US|New Mexico": ["Nouveau-Mexique"],
     "US|Pennsylvania": ["Pennsylvanie"], "US|Virginia": ["Virginie"], "US|West Virginia": ["Virginie-Occidentale"], "US|Hawaii": ["Hawaï"],
@@ -97,6 +98,24 @@
 
   "regions": [
     { "$comment": "anchor : ville (« Nom GeoNames|pays ») ou lieu où placer le point quand seule la région est connue. Sans anchor (mers, détroits, grandes régions), le point reste au centre. cc et admin : pays et province qui contiennent la région." },
+    {"name": "Seine-Saint-Denis", "aliases": [], "lat": 48.92, "lon": 2.48, "zoom": 10, "cc": "FR", "anchor": "Saint-Denis|FR"},
+    {"name": "Bas-Rhin", "aliases": [], "lat": 48.67, "lon": 7.55, "zoom": 8.6, "cc": "FR", "anchor": "Strasbourg|FR"},
+    {"name": "Haut-Rhin", "aliases": [], "lat": 47.87, "lon": 7.25, "zoom": 8.8, "cc": "FR", "anchor": "Mulhouse|FR"},
+    {"name": "Alsace", "aliases": [], "lat": 48.32, "lon": 7.44, "zoom": 8, "cc": "FR", "anchor": "Strasbourg|FR"},
+    {"name": "Bretagne", "aliases": ["Brittany"], "lat": 48.2, "lon": -2.9, "zoom": 7.4, "cc": "FR", "anchor": "Rennes|FR"},
+    {"name": "Morbihan", "aliases": [], "lat": 47.85, "lon": -2.85, "zoom": 8.5, "cc": "FR", "anchor": "Vannes|FR"},
+    {"name": "Finistère", "aliases": [], "lat": 48.25, "lon": -4.05, "zoom": 8.5, "cc": "FR", "anchor": "Quimper|FR"},
+    {"name": "Normandie", "aliases": ["Normandy"], "lat": 49.1, "lon": 0.1, "zoom": 7.4, "cc": "FR", "anchor": "Rouen|FR"},
+    {"name": "Corse", "aliases": ["Corsica"], "lat": 42.15, "lon": 9.1, "zoom": 7.8, "cc": "FR", "anchor": "Ajaccio|FR"},
+    {"name": "Pays basque", "aliases": ["Pays Basque"], "lat": 43.35, "lon": -1.4, "zoom": 9, "cc": "FR", "anchor": "Bayonne|FR"},
+    {"name": "Béarn", "aliases": ["Pyrénées-Atlantiques"], "lat": 43.25, "lon": -0.75, "zoom": 8.5, "cc": "FR", "anchor": "Pau|FR"},
+    {"name": "Gironde", "aliases": [], "lat": 44.85, "lon": -0.6, "zoom": 8.3, "cc": "FR", "anchor": "Bordeaux|FR"},
+    {"name": "Hérault", "aliases": [], "lat": 43.6, "lon": 3.4, "zoom": 8.5, "cc": "FR", "anchor": "Montpellier|FR"},
+    {"name": "Isère", "aliases": [], "lat": 45.25, "lon": 5.6, "zoom": 8.4, "cc": "FR", "anchor": "Grenoble|FR"},
+    {"name": "Haute-Savoie", "aliases": [], "lat": 46.05, "lon": 6.4, "zoom": 8.6, "cc": "FR", "anchor": "Annecy|FR"},
+    {"name": "Pas-de-Calais", "aliases": [], "lat": 50.5, "lon": 2.35, "zoom": 8.3, "cc": "FR", "anchor": "Calais|FR"},
+    {"name": "Occitanie", "aliases": [], "lat": 43.7, "lon": 2.1, "zoom": 7, "cc": "FR", "anchor": "Toulouse|FR"},
+    {"name": "Réunion", "aliases": ["La Réunion"], "lat": -21.13, "lon": 55.53, "zoom": 8.8, "cc": "RE", "anchor": "Saint-Denis|RE"},
     { "name": "Moyen-Orient", "aliases": ["Middle East", "Proche-Orient"], "lat": 29, "lon": 42, "zoom": 3.2 },
     { "name": "Sahel", "aliases": [], "lat": 15, "lon": 2, "zoom": 3.5, "anchor": "Niamey|NE" },
     { "name": "Arctique", "aliases": ["Arctic", "Grand Nord"], "lat": 75, "lon": -60, "zoom": 2.2 },
@@ -143,12 +162,14 @@
     { "name": "Lac-Mégantic", "aliases": [], "lat": 45.58, "lon": -70.88, "zoom": 10.5, "cc": "CA", "admin": "CA.10" }
   ],
 
+  "firstNames": ["Nancy", "Elizabeth", "Santiago", "Brandon", "Austin", "Madison", "Hamilton", "Alexandria", "Maurice", "Jackson", "Florence", "Stanley", "Lincoln", "Carolina", "Chelsea", "Lourdes", "Victoria", "Regina", "Sofia", "Clinton", "Preston", "Logan", "Savannah", "Aurora", "Warren", "Cody", "Abilene", "Rosario", "Mercedes", "Valencia", "Kingston", "Bradford", "Cheyenne"],
+
   "ambiguous": {
     "$comment": "never : nom ignoré (faux ami trop fréquent). context : retenu seulement si la province, l'État ou le pays du lieu est aussi cité.",
-    "never": ["Saint-Pierre", "St-Pierre", "Orange", "Sens", "Mercier", "Prévost", "Carignan", "Lorraine", "King", "Ajax", "Milton", "Russell", "Essex", "Kent", "Hope", "Mission", "Brant",
+    "never": ["Man", "Jersey", "Vladimir", "Pierre", "Kure", "Metro", "Shaping", "Tete", "Toyota", "Mary", "Springs", "Hassan", "Buckingham", "Antony", "Gap", "Thun", "Delta", "Concord", "Lively", "Trail", "Terrace", "Oliver", "Olds", "Nelson", "Thompson", "Duncan", "Simcoe", "Lindsay", "Devon", "Sussex", "Brooks", "Beaumont", "Vanier", "Saint-Thomas", "Saint-Joseph", "Saint-Gabriel", "Bonaventure", "Rigaud", "Saint-Pierre", "St-Pierre", "Sens", "Mercier", "Prévost", "Carignan", "Lorraine", "King", "Ajax", "Milton", "Russell", "Essex", "Kent", "Hope", "Mission", "Brant",
       "Jordan", "Chad", "Union", "Independence", "Liberty", "Charlotte", "Eugene", "Irving", "Tyler", "Gary", "Marion", "Lafayette", "Florence|US", "Columbia",
       "Victoria|SC", "Laval|FR", "Sale", "Salé", "Of", "Bar", "Dover", "Ocean"],
-    "context": ["Hamilton", "Victoria", "Regina", "Kingston", "Cambridge", "Richmond", "Surrey", "Windsor", "Waterloo", "London|CA", "Aurora", "Jackson", "Lincoln",
+    "context": ["Derby", "Stanley", "Van", "Warren", "Elizabeth", "Rochester", "Brandon", "Reno", "York", "Providence", "Carolina", "Sutton", "Bismarck", "Madison", "Khanna", "Carrefour", "Austin", "Valence", "Grasse", "Blois", "Mons", "Saint-Denis|RE", "Newcastle|ZA", "Newcastle|AU", "Orange", "Rosario", "Imperial", "Santa Cruz|PH", "San Fernando|PH", "Hamilton", "Victoria", "Regina", "Kingston", "Cambridge", "Richmond", "Surrey", "Windsor", "Waterloo", "London|CA", "Aurora", "Jackson", "Lincoln",
       "Nice", "Tours", "Split", "Mobile", "Reading", "Bath", "Nancy", "Lens", "Alma", "Amos", "Roberval", "Sainte-Marie", "Kirkland", "Paris|US", "Sydney|CA",
       "Perth|GB", "Georgia", "Géorgie", "Tripoli|LB", "Valencia|VE", "Córdoba|AR", "Santiago|ES", "San José|US", "Birmingham|US", "Manchester|US", "Saint John"]
   }

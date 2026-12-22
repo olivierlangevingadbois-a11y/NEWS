@@ -74,3 +74,41 @@ test('on descend du plus vaste au plus précis : région, pays, ville', () => {
   assert.equal(sea.anchor, undefined);
   assert.equal(sea.lat, 12);
 });
+
+test('un nom de personne ou d’organisme n’est pas une ville', () => {
+  assert.equal(where('Rep. Ro Khanna joins the race for governor', '', 'en'), null);
+  // « Khanna » seul dans le titre, mais nommé au complet dans le chapeau.
+  assert.equal(where('Khanna joins the race', 'Rep. Ro Khanna announced his bid on Monday.', 'en'), null);
+  assert.equal(where('Andrew Mountbatten-Windsor testifies at trial', '', 'en'), null);
+  assert.equal(where('Nancy Keck found safe after two weeks', '', 'en'), null);
+  assert.equal(where('Man critically injured in alleged attack', '', 'en'), null);
+  assert.equal(where('Ginette Reno en deuil d’un ami'), null);
+  assert.equal(where('Il gagne la Coupe Stanley et prend sa retraite'), null);
+  assert.equal(where('Un incendie éclate à Nancy').name, 'Nancy');
+  assert.equal(where('Les Oilers d’Edmonton gagnent encore').name, 'Edmonton');
+  assert.equal(where('Derniers préparatifs pour le Grand Montréal').name, 'Montréal');
+});
+
+test('le nom d’un journal n’est pas le lieu de la nouvelle', () => {
+  assert.equal(where('Serbia factory blast was sabotage, New York Times reports', '', 'en').country, 'RS');
+  assert.equal(where('Le Washington Post supprime 300 postes'), null);
+});
+
+test('« en français » est une langue, pas la France', () => {
+  assert.equal(where('Fédéral : les dossiers traités plus lentement en français qu’en anglais'), null);
+});
+
+test('sigles et abréviations exacts seulement', () => {
+  assert.equal(where('U.S. approves new arms package', '', 'en').country, 'US');
+  assert.equal(where('Woman killed in Wainwright, Alta., police say', '', 'en').name, 'Wainwright');
+  assert.equal(where('Wainwright scores twice in comeback win', '', 'en'), null);
+  assert.equal(where('Sous la pluie d’Alta Badia, Braathen s’impose'), null);
+  assert.equal(where('Incendie dans le détroit d’Ormuz').name, "détroit d'Ormuz");
+});
+
+test('villes françaises et petites villes du Québec', () => {
+  assert.equal(where('Un séisme ressenti près de Pau').name, 'Pau');
+  assert.equal(where('Course-poursuite à La Pocatière').name, 'La Pocatière');
+  assert.equal(where('Match à Brest ce samedi').country, 'FR');
+  assert.equal(where('Émeutes en Seine-Saint-Denis').country, 'FR');
+});

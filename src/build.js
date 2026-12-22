@@ -13,12 +13,14 @@ import { scoreTone } from './pipeline/tone.js';
 import { tagTopics, TOPICS } from './pipeline/topics.js';
 import { articleMentions } from './pipeline/places.js';
 import { clusterArticles } from './pipeline/cluster.js';
+import { embedArticles, modelReady, readCache, writeCache } from './pipeline/meaning.js';
 import { buildStory } from './pipeline/analyze.js';
 import { summarize, pruneCache } from './pipeline/summarize.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
 const STATE = path.join(ROOT, 'state');
+const MODELS = path.join(ROOT, 'models');
 const WINDOW_HOURS = Number(process.env.PRISME_WINDOW_HOURS || 72);
 const DEMO = process.argv.includes('--fixtures');
 
@@ -43,6 +45,24 @@ function loadDemoArticles(sourcesById) {
     feedRegion: sourcesById[a.s].feeds[0]?.region || null,
     feedTopic: sourcesById[a.s].feeds[0]?.topic || null,
   }));
+}
+
+// Vecteurs de sens, ou null : le site se construit toujours, avec ou sans modèle.
+async function meaningVectors(articles) {
+  if (!modelReady(MODELS)) {
+    console.log('Sens : modèle absent, regroupement par les mots seulement (npm run model)');
+    return null;
+  }
+  const started = Date.now();
+  try {
+    const { vectors, cache, computed } = await embedArticles(articles, { modelDir: MODELS, cache: DEMO ? undefined : readCache(STATE) });
+    if (!DEMO) writeCache(STATE, cache);
+    console.log(`Sens : ${computed} nouveaux articles sur ${articles.length} analysés en ${((Date.now() - started) / 1000).toFixed(1)} s`);
+    return vectors;
+  } catch (err) {
+    console.warn(`Sens : modèle inutilisable (${err.message}), regroupement par les mots seulement`);
+    return null;
+  }
 }
 
 async function main() {
@@ -79,7 +99,7 @@ async function main() {
 
   // 3. Regroupement et analyse
   const regionScores = articles.map((a) => tagArticle(a, sourcesById[a.sourceId]));
-  const clusters = clusterArticles(articles);
+  const clusters = clusterArticles(articles, { meaning: await meaningVectors(articles) });
   let stories = clusters.map((c) => buildStory(c, articles, sourcesById, regionScores, now));
   stories.sort((a, b) => b.score - a.score);
 

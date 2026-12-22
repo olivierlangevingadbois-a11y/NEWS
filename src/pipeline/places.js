@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { normalize } from './text.js';
+import { normalize, isStopword } from './text.js';
 
 // Situe chaque histoire sur le globe : repère les lieux nommés dans les titres
 // et descriptions, lève les ambiguïtés avec le contexte, puis retient le lieu
@@ -8,6 +8,7 @@ import { normalize } from './text.js';
 const G = JSON.parse(fs.readFileSync(new URL('../../config/gazetteer.json', import.meta.url), 'utf8'));
 const MAX_WORDS = 6;
 const KIND_WEIGHT = { city: 1, region: 0.9, admin: 0.7, country: 0.5 };
+const CITY_STATES = new Set(['VA', 'MC', 'SM', 'SG', 'HK', 'MO']); // aussi précis qu'une ville
 const METONYM_WEIGHT = 0.35;
 const DEMONYM_WEIGHT = 0.25;
 const MIN_SCORE = 0.8;
@@ -16,21 +17,65 @@ const QUEBEC_CITY = G.index.quebec?.find((e) => G.places[e]?.k === 'city');
 const QUEBEC_PROVINCE = G.index.quebec?.find((e) => G.places[e]?.k === 'admin');
 
 const ELISION = /^(?:[ldjmnstc]|qu|jusqu|lorsqu|puisqu)['’]/i;
+// Prénoms qui sont aussi des villes (« Nancy Keck ») : suivis d'une majuscule, ce sont des gens.
+const FIRST_NAMES = new Set(G.firstNames);
+// Mots à majuscule qui précèdent souvent un vrai lieu (« Grand Montréal », « Real Madrid »).
+const PLACE_PREFIX = new Set('the la le les el al new old real inter sporting atletico olympique grand grande greater east west north south eastern western northern southern central downtown suburban upstate against town port fort ville'.split(' '));
+const LOCATIVE = new Set('in at near outside from around across downtown suburban a vers pres'.split(' '));
 
+// Découpe le texte en mots normalisés. t : rang du mot d'origine (« Brest-Rennes »
+// en donne deux avec le même t); gap : ce qui le sépare du précédent.
 function words(text) {
   const out = [];
-  const tokens = String(text || '').match(/[\p{L}\p{N}][\p{L}\p{N}'’.\-]*/gu) || [];
-  tokens.forEach((token, t) => {
-    const bare = token.replace(ELISION, '').replace(/[.\-']+$/u, '');
-    const capital = /^[\p{Lu}\p{N}]/u.test(bare);
-    for (const w of normalize(token).split(' ').filter(Boolean)) out.push({ w, t, token: bare, capital });
-  });
+  const str = String(text || '');
+  let end = 0, t = 0;
+  for (const match of str.matchAll(/[\p{L}\p{N}][\p{L}\p{N}'’.\-]*/gu)) {
+    // Le point final reste sur les sigles : « Alta. » est l'Alberta, « Alta Badia » non.
+    const token = match[0].replace(ELISION, '').replace(/[\-'’]+$/u, '');
+    const gap = str.slice(end, match.index);
+    end = match.index + match[0].length;
+    const next = [];
+    for (const raw of match[0].split('-')) {
+      const part = raw.replace(ELISION, '');
+      const capital = /^[\p{Lu}\p{N}]/u.test(part);
+      const name = /^\p{Lu}[\p{Ll}'’]+$/u.test(part);
+      for (const w of normalize(raw).split(' ').filter(Boolean)) next.push({ w, t, token, gap, capital, name, elided: part !== raw });
+    }
+    out.push(...next);
+    t++;
+  }
   return out;
 }
+
+// Dans un titre à l'anglaise, une majuscule ne signale pas un nom propre.
+const isTitleCase = (ws) => {
+  const long = ws.filter((x) => x.w.length >= 4);
+  return long.length > 3 && long.filter((x) => x.capital).length >= 0.7 * long.length;
+};
+
+// Le « lieu » ws[i..j[ est-il en fait un nom de personne ou d'organisme ?
+// « Ro Khanna », « Andrew Mountbatten-Windsor », « Nancy Keck ».
+function isPersonName(ws, i, j, norm, titleCase) {
+  const prev = ws[i - 1], next = ws[j];
+  if (ws[i].elided) return false; // « Oilers d'Edmonton »
+  const plain = (x) => !PLACE_KEYS.has(x.w) && !G.demonyms[x.w] && !isStopword(x.w) && !PLACE_PREFIX.has(x.w);
+  if (prev && prev.t === ws[i].t) return prev.name && plain(prev);
+  if (FIRST_NAMES.has(norm) && next && next.t !== ws[j - 1].t && next.gap === ' ' && next.name && !isStopword(next.w)) return true;
+  if (titleCase || !prev || ws[i].gap !== ' ' || !prev.name || /['’]s$/.test(prev.token)) return false;
+  return prev.w.length > 1 && plain(prev);
+}
+
+// Un vrai grand lieu (pays, province, métropole) reste un lieu après un nom propre
+// (« Oilers Edmonton », « Moisson Montréal »).
+const isMajor = (i) => G.places[i].k !== 'city' || G.places[i].p >= 9e5;
+
+// « New York Times », « Jerusalem Post » : un média, pas un lieu.
+const MEDIA = new Set('times post journal star sun gazette herald tribune chronicle telegraph examiner globe'.split(' '));
 
 // Repère les mentions de lieux (du nom le plus long au plus court).
 export function extractMentions(text) {
   const ws = words(text);
+  const titleCase = isTitleCase(ws);
   const mentions = [];
   for (let i = 0; i < ws.length;) {
     let found = null;
@@ -40,19 +85,25 @@ export function extractMentions(text) {
       const capital = span.some((x) => x.capital);
       if (PLACE_KEYS.has(norm) && capital) {
         const entries = G.index[norm] || [];
-        // Les sigles courts doivent apparaître exactement (US, UK, RDC).
-        const cands = entries.flatMap((e) => (Array.isArray(e) ? (span.length === 1 && span[0].token === e[1] ? [e[0]] : []) : [e]));
+        // Les sigles courts doivent apparaître exactement (US, U.S., RDC).
+        const exact = (raw) => span.every((x) => x.t === span[0].t)
+          && (span[0].token === raw || (!raw.includes('.') && span[0].token === `${raw}.`));
+        const cands = entries.flatMap((e) => (Array.isArray(e) ? (exact(e[1]) ? [e[0]] : []) : [e]));
         const metonym = G.metonyms[norm];
-        if (cands.length || metonym != null) {
+        const media = ws[i + n]?.name && MEDIA.has(ws[i + n].w) && ws[i + n].gap === ' ';
+        if (media) found = { n: n + 1 };
+        else if (cands.length || metonym != null) {
           const prev = ws[i - 1]?.w;
           const next = ws[i + n]?.w;
-          found = { n, mention: { norm, cands, metonym, prev, next } };
+          const person = cands.length > 0 && !cands.some(isMajor) && isPersonName(ws, i, i + n, norm, titleCase);
+          found = { n, mention: { norm, cands, metonym, prev, next, ...(person && { person }) } };
         }
-      } else if (n === 1 && G.demonyms[norm]) {
+      } else if (n === 1 && G.demonyms[norm] && !['en', 'in'].includes(ws[i - 1]?.w)) { // « en français » : une langue
         found = { n, mention: { norm, demonym: G.demonyms[norm] } };
       }
     }
-    if (found) { mentions.push(found.mention); i += found.n; } else i += 1;
+    if (found?.mention) mentions.push(found.mention);
+    i += found ? found.n : 1;
   }
   return mentions;
 }
@@ -87,7 +138,15 @@ function contains(outer, inner) {
 }
 
 // Résout les mentions (contexte, langue, faux amis) et note chaque lieu cité.
-function scorePlaces(articleMentionList) {
+function scorePlaces(allMentions) {
+  // 0. « Ro Khanna » dans un article : « Khanna » est une personne dans toute
+  //    l'histoire, sauf derrière une préposition de lieu (« in Hamilton »).
+  const people = new Set(allMentions.flatMap((am) => [...am.title, ...am.description]).filter((m) => m.person).map((m) => m.norm));
+  const isPlace = (m) => !m.person && (!people.has(m.norm) || LOCATIVE.has(m.prev));
+  const articleMentionList = people.size
+    ? allMentions.map((am) => ({ ...am, title: am.title.filter(isPlace), description: am.description.filter(isPlace) }))
+    : allMentions;
+
   // 1. Contexte : pays et provinces cités sans ambiguïté, et gentilés.
   const context = new Set();
   for (const am of articleMentionList) {
@@ -114,13 +173,19 @@ function scorePlaces(articleMentionList) {
     }
     const byLang = G.lang[lang]?.[m.norm];
     if (byLang != null) return byLang;
-    const usable = m.cands.filter((i) => {
+    let usable = m.cands.filter((i) => {
       const p = G.places[i];
       const flag = flagOf(m.norm, p);
       if (flag === 'never') return false;
+      if (flag === 'province') return context.has(p.a);
       if (flag === 'context') return ['CA', 'US', 'AU'].includes(p.c) && p.a ? context.has(p.a) : context.has(p.c);
       return true;
     });
+    // « à Nancy », « in Hamilton » : la préposition vaut un contexte. Pas pour un
+    // nom partagé avec un pays ou un État (« in Georgia »).
+    if (!usable.length && LOCATIVE.has(m.prev) && m.cands.every((i) => G.places[i].k === 'city')) {
+      usable = m.cands.filter((i) => flagOf(m.norm, G.places[i]) === 'context');
+    }
     if (!usable.length) return null;
     const inContext = usable.filter((i) => context.has(G.places[i].c) || context.has(G.places[i].a));
     const pool = inContext.length ? inContext : usable;
@@ -138,7 +203,7 @@ function scorePlaces(articleMentionList) {
           continue;
         }
         let i = m.cands.length ? resolve(m, am.lang) : null;
-        let weight = i != null ? KIND_WEIGHT[G.places[i].k] : 0;
+        let weight = i == null ? 0 : CITY_STATES.has(G.places[i].c) ? KIND_WEIGHT.city : KIND_WEIGHT[G.places[i].k];
         if (i == null && m.metonym != null) { i = m.metonym; weight = METONYM_WEIGHT; }
         if (i == null || seen.has(i)) continue;
         seen.add(i);
@@ -156,7 +221,7 @@ export function articlePlaces(mentions) {
     const p = G.places[i];
     // Une région sans pays (Sahel, Balkans) prend celui de sa ville principale.
     const at = p.c || p.an == null ? p : G.places[p.an];
-    return { country: at.c || null, admin: at.a || null, weight };
+    return { id: i, precise: level(p) >= 3, country: at.c || null, admin: at.a || null, weight };
   });
 }
 

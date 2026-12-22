@@ -10,6 +10,7 @@ import { createRequire } from 'node:module';
 import { feature, mesh } from 'topojson-client';
 import countries from 'i18n-iso-countries';
 import { normalize } from '../src/pipeline/text.js';
+import { cutGeometry } from './antimeridian.js';
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -32,8 +33,8 @@ const add = (place, aliases) => {
     if (!norm || seen.has(norm)) continue;
     seen.add(norm);
     if (!index.has(norm)) index.set(norm, []);
-    // Les sigles courts (US, UK) doivent apparaître tels quels dans le texte.
-    index.get(norm).push(norm.length <= 3 ? [i, raw] : i);
+    // Les sigles courts et les abréviations (US, U.K., Alta.) doivent apparaître tels quels dans le texte.
+    index.get(norm).push(norm.length <= 3 || /^\p{Lu}\p{Ll}{2,4}\.$/u.test(raw) ? [i, raw] : i);
   }
   return i;
 };
@@ -96,9 +97,20 @@ for (const { code, name } of admin1Names) {
 
 // --- Villes ---------------------------------------------------------------
 const exonymFor = new Map(Object.entries(extra.exonyms));
+const isQuebec = (c) => c.country === 'CA' && c.adminCode === '10';
 const keep = (c) => c.population >= 100000 || c.featureCode === 'PPLC'
-  || (c.country === 'CA' && (c.population >= 30000 || (c.adminCode === '10' && c.population >= 5000)))
+  || (c.country === 'CA' && (c.population >= 5000 || (isQuebec(c) && c.population >= 2500)))
+  || (['FR', 'BE', 'CH'].includes(c.country) && c.population >= 40000 && !/\d/.test(c.name))
   || (c.featureCode === 'PPLA' && ['CA', 'US', 'AU'].includes(c.country));
+// Petites villes canadiennes : leur nom est souvent aussi celui d'une personne ou
+// d'une autre ville. Elles ne comptent que si leur province est citée, sauf au
+// Québec les noms composés, sans équivoque (« La Pocatière », « Lac-Mégantic »).
+const needsContext = (c) => {
+  if (c.country !== 'CA' || c.featureCode === 'PPLA' || c.featureCode === 'PPLC') return false;
+  if (!isQuebec(c)) return c.population < 30000;
+  return c.population < 5000 && (!/[ -]/.test(c.name) || /^(?:Sainte?|New|East)[ -][^ -]+$/.test(c.name));
+};
+const autoContext = new Set();
 const cityIndex = new Map();
 const cityZoom = (pop) => (pop >= 5e6 ? 8.5 : pop >= 1e6 ? 9 : pop >= 2e5 ? 9.8 : 10.5);
 const saintVariants = (name) => {
@@ -125,8 +137,9 @@ for (const c of selected.sort((a, b) => b.population - a.population)) {
   const i = add({
     k: 'city', n: exo[0] || c.name, la: round(c.loc.coordinates[1]), lo: round(c.loc.coordinates[0]), z: cityZoom(c.population), c: c.country,
     a: `${c.country}.${c.adminCode}`, p: c.population,
-  }, [...saintVariants(c.name), c.altName, ...exo]);
+  }, [...saintVariants(c.name), c.altName?.length > 2 ? c.altName : null, ...exo]);
   cityIndex.set(key, i);
+  if (needsContext(c)) autoContext.add(`${normalize(c.name)}|${c.country}`);
 }
 
 // --- Régions et lieux ajoutés à la main -----------------------------------
@@ -176,12 +189,14 @@ const metonyms = Object.fromEntries(Object.entries(extra.metonyms).filter(([k]) 
 const lang = Object.fromEntries(['fr', 'en'].map((l) => [l, Object.fromEntries(Object.entries(extra.lang[l]).map(([raw, t]) => [normalize(raw), resolve(t)]))]));
 const demonyms = {};
 for (const [cc, words] of Object.entries(extra.demonyms)) if (!cc.startsWith('$')) for (const w of words) demonyms[normalize(w)] = cc;
-const flags = {};
+const flags = Object.fromEntries([...autoContext].map((k) => [k, 'province']));
 for (const [level, list] of Object.entries(extra.ambiguous)) {
   if (level.startsWith('$')) continue;
   for (const entry of list) {
     const [name, cc] = entry.split('|');
     flags[cc ? `${normalize(name)}|${cc}` : normalize(name)] = level;
+    // Un choix fait à la main passe avant le marquage automatique des petites villes.
+    if (!cc && level === 'never') delete flags[`${normalize(name)}|CA`];
   }
 }
 
@@ -192,6 +207,7 @@ const out = {
   metonyms,
   lang,
   demonyms,
+  firstNames: extra.firstNames.map(normalize),
   flags,
 };
 fs.writeFileSync(path.join(ROOT, 'config/gazetteer.json'), JSON.stringify(out));
@@ -202,7 +218,7 @@ const q = (coords) => (typeof coords[0] === 'number' ? coords.map((x) => round(x
 const basemap = {
   type: 'FeatureCollection',
   features: [
-    ...feature(land, land.objects.land).features.map((f) => ({ type: 'Feature', properties: { kind: 'land' }, geometry: { ...f.geometry, coordinates: q(f.geometry.coordinates) } })),
+    ...feature(land, land.objects.land).features.map((f) => ({ type: 'Feature', properties: { kind: 'land' }, geometry: (({ type, coordinates }) => ({ type, coordinates: q(coordinates) }))(cutGeometry(f.geometry)) })),
     { type: 'Feature', properties: { kind: 'border' }, geometry: (({ type, coordinates }) => ({ type, coordinates: q(coordinates) }))(mesh(world, world.objects.countries, (a, b) => a !== b)) },
   ],
 };
