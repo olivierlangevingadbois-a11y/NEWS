@@ -16,6 +16,10 @@ const PLACE_KEYS = new Set([...Object.keys(G.index), ...Object.keys(G.metonyms)]
 const QUEBEC_CITY = G.index.quebec?.find((e) => G.places[e]?.k === 'city');
 const QUEBEC_PROVINCE = G.index.quebec?.find((e) => G.places[e]?.k === 'admin');
 
+// « Buffalo, New York », « upstate New York » : l'État, pas la ville.
+const NEW_YORK_STATE = G.places.findIndex((p) => p.k === 'admin' && p.a === 'US.NY');
+const inNewYorkState = (w) => w === 'upstate' || w === 'western' || (G.index[w] || []).some((e) => G.places[e]?.k === 'city' && G.places[e].a === 'US.NY');
+
 const ELISION = /^(?:[ldjmnstc]|qu|jusqu|lorsqu|puisqu)['’]/i;
 // Prénoms qui sont aussi des villes (« Nancy Keck ») : suivis d'une majuscule, ce sont des gens.
 const FIRST_NAMES = new Set(G.firstNames);
@@ -171,6 +175,7 @@ function scorePlaces(allMentions) {
     if (m.norm === 'quebec' && QUEBEC_CITY != null) {
       return m.prev === 'a' || m.next === 'city' || m.prev === 'ville' ? QUEBEC_CITY : QUEBEC_PROVINCE;
     }
+    if (m.norm === 'new york' && NEW_YORK_STATE >= 0 && inNewYorkState(m.prev)) return NEW_YORK_STATE;
     const byLang = G.lang[lang]?.[m.norm];
     if (byLang != null) return byLang;
     let usable = m.cands.filter((i) => {

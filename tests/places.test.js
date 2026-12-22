@@ -94,6 +94,12 @@ test('le nom d’un journal n’est pas le lieu de la nouvelle', () => {
   assert.equal(where('Le Washington Post supprime 300 postes'), null);
 });
 
+test('« Buffalo, New York » : l’État, pas la ville de New York', () => {
+  assert.equal(where('Gunman convicted of hate crimes', 'He killed 10 people in Buffalo, New York.', 'en').name, 'Buffalo');
+  assert.equal(where('Storm buries upstate New York towns', '', 'en').kind, 'admin');
+  assert.equal(where('Transit strike looms in New York', '', 'en').kind, 'city');
+});
+
 test('« en français » est une langue, pas la France', () => {
   assert.equal(where('Fédéral : les dossiers traités plus lentement en français qu’en anglais'), null);
 });

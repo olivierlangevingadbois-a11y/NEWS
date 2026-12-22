@@ -4,8 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { averageLinkage, clusterArticles, pairFeatures } from '../src/pipeline/cluster.js';
+import { averageLinkage, buildVectors, candidatePairs, clusterArticles, pairFeatures } from '../src/pipeline/cluster.js';
 import { calmTitle, embedArticles, modelReady, pack, readCache, writeCache, DIM } from '../src/pipeline/meaning.js';
+import { articleMentions } from '../src/pipeline/places.js';
 import { demoArticles, mixupArticles, VECTORS } from './helpers.js';
 
 const MODELS = fileURLToPath(new URL('../models', import.meta.url));
@@ -49,6 +50,16 @@ test('aucune histoire ne contient deux événements, et presque aucune n’est c
   }
   const events = new Set(articles.map((a) => a.story)).size;
   assert.ok(clusters.length <= events + 1, `${clusters.length} histoires pour ${events} événements`);
+});
+
+test('même lieu et même sens : comparés même sans aucun mot commun', () => {
+  const make = (title, lang) => ({ title, description: '', lang, sourceId: lang + title.length, published: '2026-09-30T10:00:00Z', mentions: articleMentions({ title, description: '', lang }) });
+  const list = [make('Deux ours polaires abattus en Islande', 'fr'), make('Stray animals shot dead near Reykjavik', 'en'), make('Une chorale fête ses cent ans à Lyon', 'fr'), make('Stray animals rescued from flooded barn', 'en')];
+  const same = Int8Array.from({ length: DIM }, (_, k) => (k % 2 ? 90 : -90)), other = Int8Array.from({ length: DIM }, (_, k) => (k % 3 ? 90 : -90));
+  const pairs = (v) => [...candidatePairs(list, buildVectors(list), v)].map(([i, j]) => `${i}-${j}`);
+  assert.ok(pairs([same, same, other, other]).includes('0-1'), 'même pays, même sens');
+  assert.ok(!pairs([same, other, same, other]).includes('0-1'), 'même pays, sens différent');
+  assert.ok(!pairs([same, other, other, same]).includes('0-3'), 'même sens, mais aucun lieu commun');
 });
 
 test('deux nouvelles semblables dans des pays différents sont moins proches', () => {
