@@ -1,8 +1,8 @@
 // Mini-carte de la page d'une histoire : le lieu, et les arcs depuis les pays
 // des médias qui la couvrent. Fixe (pas de glisser ni de zoom, pour ne pas
 // piéger le défilement de la page); un clic ouvre le globe sur l'histoire.
-import { maplibregl, ensureCss, isDark, palette, buildStyle, addDetails, satellite, arcsData, addArcLayers } from './mapkit.js';
-import { store } from './lib.js';
+import { maplibregl, ensureCss, isDark, palette, buildStyle, addDetails, satellite, arcsData, addArcLayers, coverageByCountry } from './mapkit.js';
+import { store, HUB } from './lib.js';
 
 let M = null; // { key, el, map, ctx, dark, sat }
 
@@ -55,7 +55,18 @@ export function mountMinimap(root, story, ctx) {
     return;
   }
   // Le point au-dessus de l'étiquette, pas dessous.
-  map.jumpTo({ center: [place.lon, place.lat], padding: { top: 0, left: 0, right: 0, bottom: slot.querySelector('.minimap-label').offsetHeight + 10 } });
+  const bottom = slot.querySelector('.minimap-label').offsetHeight + 10;
+  map.jumpTo({ center: [place.lon, place.lat], padding: { top: 0, left: 0, right: 0, bottom } });
+  // On recule jusqu'à voir aussi les deux pays qui couvrent le plus l'histoire :
+  // sinon les arcs partent hors du cadre et on ne sait pas d'où ils viennent.
+  const bounds = new maplibregl.LngLatBounds([place.lon, place.lat], [place.lon, place.lat]);
+  for (const { cc } of coverageByCountry(story, ctx.sourcesById).slice(0, 2)) {
+    if (!HUB[cc]) continue;
+    const [lon, lat] = HUB[cc];
+    bounds.extend([lon + 360 * Math.round((place.lon - lon) / 360), lat]); // par le côté le plus court
+  }
+  const camera = map.cameraForBounds(bounds, { padding: { top: 24, left: 40, right: 40, bottom: 24 }, maxZoom: map.getZoom() });
+  if (camera && camera.zoom < map.getZoom()) map.jumpTo({ center: camera.center, zoom: Math.max(0.8, camera.zoom) });
   M = { key, el: slot, map, ctx, dark: isDark(), sat: null };
   // Toute la carte mène au globe, sauf les mentions de données.
   slot.querySelector('.minimap-map').addEventListener('click', (e) => {

@@ -1,0 +1,40 @@
+name: Vérifier
+
+# Tests et construction de la démo sur chaque pull request, avec le vrai modèle
+# de sens : on sait avant de fusionner qu'il se télécharge et fonctionne.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verifier-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      # Même clé que update.yml : le modèle déjà gardé par la branche principale resservira.
+      - uses: actions/cache@v6
+        with:
+          path: models
+          key: prisme-model-${{ hashFiles('src/pipeline/meaning.js') }}
+          restore-keys: prisme-model-
+
+      - run: npm run model
+
+      - run: npm test
+
+      - run: npm run demo

@@ -32,9 +32,34 @@ jobs:
           node-version: 22
           cache: npm
 
-      - run: npm ci
+      # Sans scripts d'installation : onnxruntime-node y téléchargerait des
+      # bibliothèques pour carte graphique, inutiles ici.
+      - run: npm ci --ignore-scripts
 
       - run: npm test
+
+      # Modèle de sens (≈ 135 Mo), téléchargé une seule fois puis gardé en cache.
+      # S'il manque, le site se construit quand même, avec le regroupement par mots.
+      - name: Restaurer le modèle de sens
+        id: model-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: models
+          key: prisme-model-${{ hashFiles('src/pipeline/meaning.js') }}
+          restore-keys: prisme-model-
+
+      - name: Télécharger ou vérifier le modèle de sens
+        id: model
+        run: npm run model
+        continue-on-error: true
+        timeout-minutes: 5
+
+      - name: Garder le modèle de sens
+        if: steps.model.outcome == 'success' && steps.model-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: models
+          key: prisme-model-${{ hashFiles('src/pipeline/meaning.js') }}
 
       # Les flux RSS ne gardent que leurs derniers articles : on conserve
       # l'historique des 72 dernières heures d'une exécution à l'autre.

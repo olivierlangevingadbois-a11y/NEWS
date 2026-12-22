@@ -126,6 +126,8 @@ function stem(w) {
 
 const CANONICAL = new Set(PHRASES.map(([, to]) => to));
 
+export const isStopword = (word) => STOPWORDS.has(word);
+
 export function tokenize(text) {
   const words = applyPhrases(normalize(text)).split(' ');
   const out = [];

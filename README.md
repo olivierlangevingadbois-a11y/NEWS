@@ -97,6 +97,7 @@ Le jeton ne permet que de lancer les tâches GitHub de ce dépôt. S'il fuit, r�
 
 ```bash
 npm install
+npm run model   # télécharge le modèle de sens (≈ 135 Mo, une seule fois, facultatif)
 npm run demo    # construit dist/ avec des articles fictifs (aucun accès réseau requis)
 npm run serve   # http://localhost:8080
 npm run build   # construit avec les vrais flux (accès Internet requis)
@@ -110,7 +111,10 @@ config/sources.json      Catalogue des médias : orientation, fiabilité, propri
 src/build.js             Orchestration : récupère → fusionne l'historique → regroupe → analyse → écrit dist/
 src/pipeline/fetch.js    Lecture RSS / Atom / RDF, concurrence bornée, rapport de santé des flux
 src/pipeline/text.js     Normalisation bilingue FR/EN (lexique commun, noms propres, racinisation)
-src/pipeline/cluster.js  TF-IDF + regroupement agglomératif à liaison moyenne (histoires FR + EN réunies)
+src/pipeline/meaning.js  Sens de chaque article : modèle multilingue exécuté pendant la construction, avec cache
+src/pipeline/cluster.js  Regroupement en histoires : mots + sens + lieux + dates, liaison moyenne
+config/cluster-model.json  Réglages du regroupement (poids des indices, seuils)
+scripts/fetch-model.js   Télécharge le modèle de sens et vérifie son empreinte (npm run model)
 src/pipeline/merge.js    Fusion avec l'historique des 72 h (une date re-datée par le flux garde sa valeur d'origine)
 src/pipeline/geo.js      Sections régionales (lieux du répertoire, institutions, personnalités)
 src/pipeline/topics.js   Thèmes : sciences (espace, santé), IA, environnement (catastrophes naturelles)
@@ -125,7 +129,10 @@ src/pipeline/summarize.js Résumés multiperspectives optionnels (API Claude), a
 public/                  Site statique sans cadriciel (HTML, CSS, modules JS)
 ```
 
-- **Regroupement.** Les titres et descriptions sont convertis en vecteurs TF-IDF. Un lexique bilingue rapproche « droits de douane » et « tariffs », « Chine » et « China ». Deux groupes ne fusionnent que si leur similarité *moyenne* est suffisante, ce qui empêche un sujet large d'absorber des histoires distinctes.
+- **Regroupement.** Pour chaque paire d'articles proches, Prisme estime la probabilité qu'ils parlent du même événement, à partir de quatre indices : les mots communs (TF-IDF, avec un lexique bilingue qui rapproche « droits de douane » et « tariffs »), le **sens** (un petit modèle multilingue reconnaît « drame migratoire à Lampedusa » et « migrant shipwreck »), les **lieux** cités (un séisme en Turquie n'est pas un séisme près de Pau) et l'écart entre les dates. Deux groupes ne fusionnent que si cette probabilité est assez haute *en moyenne* entre tous leurs articles, et deux articles seuls demandent un lien plus sûr.
+- **Modèle de sens.** [paraphrase-multilingual-MiniLM-L12-v2](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2) (licence Apache 2.0), exécuté sur la machine de GitHub Actions : aucune clé, aucun coût, aucun texte envoyé ailleurs. Il est téléchargé une seule fois, à une version figée dont l'empreinte est vérifiée, puis gardé en cache. Seuls les nouveaux articles y passent. S'il manque, le site se construit quand même, avec les mots seuls : le journal de la mise à jour l'indique (« Sens : modèle absent »).
+- **Régler le regroupement.** Dans `config/cluster-model.json`, montez `pair` ou `group` si des nouvelles différentes se mélangent, baissez-les si une même nouvelle apparaît en double. Les tests utilisent des vecteurs enregistrés; après avoir changé les articles de test ou `meaning.js`, lancez `npm run test-vectors`.
+- **Lieux et noms de personnes.** « Ro Khanna », « Nancy Keck » ou « Coupe Stanley » ne sont pas des villes : un nom précédé ou suivi d'un autre nom propre est écarté. Les petites villes canadiennes ne comptent que si leur province est citée. Corrections à la main : `ambiguous` et `firstNames` dans `config/places-extra.json`, puis `npm run gazetteer`.
 - **Régions.** Une histoire va dans la section de chaque lieu qu'elle cite (le même répertoire que le globe), ainsi que des personnalités et institutions connues (Trump, CAQ, OTAN). La section du lieu affiché sur le globe en fait toujours partie. La rubrique du flux ou le pays du média ne servent que si aucun article de l'histoire ne cite de lieu. L'Amérique latine n'a pas de section : ces histoires restent dans « À la une » et les thèmes.
 - **Fenêtre.** Les 72 dernières heures. L'historique est conservé entre deux exécutions dans le cache de GitHub Actions.
 - **Classement.** Nombre de médias qui en parlent *maintenant* : chacun compte selon l'âge de son article le plus récent (demi-vie de 8 h). S'y ajoutent l'**élan** (médias qui en ont parlé dans les 3 dernières heures), pour qu'une nouvelle qui éclate passe devant avant d'avoir beaucoup de sources, et la **nouveauté** : léger avantage pendant les 6 premières heures, puis, passé 12 h, l'histoire cède peu à peu sa place (× 0,65 à 48 h), même si quelques médias y reviennent. Léger avantage pour le Québec et le Canada.
@@ -151,6 +158,6 @@ Les médias changent parfois l'adresse de leurs flux. La page **Sources** du sit
 
 ## Limites connues
 
-- Le regroupement est statistique : deux histoires voisines peuvent parfois être réunies, ou une même histoire scindée, surtout entre langues.
+- Le regroupement est statistique : deux nouvelles au thème voisin peuvent encore être réunies, surtout dans les histoires de deux ou trois articles, et une même histoire peut être scindée.
 - L'orientation d'un média est une simplification. Le ton par article et les autres dimensions (langue, provenance, propriété) servent à la nuancer.
 - Les résumés IA ne s'appuient que sur les titres et extraits des flux, pas sur le texte complet des articles.

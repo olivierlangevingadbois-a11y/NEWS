@@ -7,7 +7,9 @@
     "build": "node src/build.js",
     "demo": "node src/build.js --fixtures",
     "serve": "node scripts/serve.js",
-    "gazetteer": "node scripts/build-gazetteer.js"
+    "gazetteer": "node scripts/build-gazetteer.js",
+    "model": "node scripts/fetch-model.js",
+    "test-vectors": "node scripts/build-test-vectors.js"
   },
   "repository": {
     "url": "git+https://github.com/olivierlangevingadbois-a11y/NEWS.git"
@@ -29,5 +31,9 @@
     "i18n-iso-countries": "^7.14.0",
     "topojson-client": "^3.1.0",
     "world-atlas": "^2.0.2"
+  },
+  "optionalDependencies": {
+    "@huggingface/tokenizers": "^0.2.0",
+    "onnxruntime-node": "^1.31.1"
   }
 }

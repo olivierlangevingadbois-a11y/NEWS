@@ -1,0 +1,27 @@
+{
+  "note": "Articles fictifs, calqués sur des mélanges réels observés sur le site en décembre 2026. Une même valeur de story = un même événement.",
+  "articles": [
+    { "s": "cbc", "h": 3, "story": "helicos", "t": "U.S. approves sale of 16 Black Hawk helicopters to Canada", "d": "The $1.8-billion package includes engines, parts and training for the Canadian Armed Forces." },
+    { "s": "la-presse", "h": 2, "story": "helicos", "t": "Défense | Washington approuve la vente de 16 hélicoptères Black Hawk au Canada", "d": "Le Congrès américain a donné son feu vert à l'achat d'hélicoptères par l'armée canadienne." },
+    { "s": "global-news", "h": 2, "story": "helicos", "t": "Black Hawk helicopter sale to Canada gets green light from U.S.", "d": "Ottawa plans to buy the American helicopters for the Royal Canadian Air Force." },
+    { "s": "japan-times", "h": 9, "story": "japon-defense", "t": "Hawk vs. hawk is the defense fight Japan needs", "d": "Two hard-line views of security policy now compete inside the ruling party in Tokyo." },
+
+    { "s": "bbc", "h": 5, "story": "ours", "t": "Two polar bears killed in Iceland after coming ashore in rare sighting", "d": "Police said the mother and her cub were shot because they were close to a village." },
+    { "s": "le-monde", "h": 4, "story": "ours", "t": "En Islande, deux ours polaires abattus par la police", "d": "Une femelle et son petit s'étaient approchés d'un village, un événement rarissime sur l'île." },
+    { "s": "ny-post", "h": 6, "story": "bagarre", "t": "Bills Mafia fans brawl with each other in wild viral video shot during Bears game", "d": "The fight broke out in the stands in Chicago during the third quarter." },
+
+    { "s": "20-minutes", "h": 4, "story": "seisme-pau", "t": "Un séisme de magnitude 4 ressenti près de Pau", "d": "Aucun dégât n'a été signalé dans les Pyrénées-Atlantiques." },
+    { "s": "dw-en", "h": 6, "story": "seisme-turquie", "t": "Magnitude 5.7 earthquake hits eastern Turkey, injuring several people", "d": "The quake struck Van province, where buildings were damaged." },
+    { "s": "rfi", "h": 5, "story": "seisme-turquie", "t": "Un séisme fait plusieurs blessés dans l'est de la Turquie", "d": "La secousse a endommagé des bâtiments dans la province de Van." },
+    { "s": "bbc", "h": 8, "story": "seisme-chili", "t": "Strong tremor off northern Chile triggers coastal evacuation drills", "d": "Residents near Iquique were told to move to higher ground as a precaution." },
+
+    { "s": "franceinfo", "h": 7, "story": "lampedusa", "t": "Drame migratoire à Lampedusa : le bilan grimpe à dix-neuf morts", "d": "Neuf enfants figurent parmi les victimes du naufrage de l'embarcation contre les rochers." },
+    { "s": "the-guardian", "h": 6, "story": "lampedusa", "t": "Death toll in shipwreck off Italy rises to 19, including nine children", "d": "The boat carrying migrants hit rocks near the island of Lampedusa in rough seas." },
+
+    { "s": "le-figaro", "h": 10, "story": "psg", "t": "PSG : on connaît la date de reprise pour les joueurs de Luis Enrique", "d": "Les Parisiens retrouveront l'entraînement après les Fêtes." },
+    { "s": "france24", "h": 11, "story": "hallacas", "t": "Noël au Venezuela : avec le chef Luis Machado, la tradition des hallacas", "d": "Le cuisinier prépare ce plat de Noël avec les joueurs d'un orchestre de Caracas." },
+
+    { "s": "ici-rdi", "h": 6, "story": "urgences-qc", "t": "Les urgences du Québec sous pression avec la hausse de la grippe", "d": "Les hôpitaux de Montréal débordent à l'approche des Fêtes." },
+    { "s": "le-devoir", "h": 5, "story": "urgences-qc", "t": "Grippe : les hôpitaux du Québec se préparent à un pic pendant les Fêtes", "d": "Le ministère de la Santé recense 30 000 visites aux urgences en trois semaines." }
+  ]
+}
