@@ -81,7 +81,11 @@ function* sharedTermPairs(vectors, df, { terms, maxPosting }) {
       index.get(t).push(i);
     }
   });
-  const seen = new Set();
+  yield* pairsWithin(index, maxPosting);
+}
+
+// Toutes les paires d'articles rangées sous une même clé, une seule fois chacune.
+function* pairsWithin(index, maxPosting, seen = new Set()) {
   for (const posting of index.values()) {
     if (posting.length > maxPosting) continue;
     for (let x = 0; x < posting.length; x++) {
@@ -142,6 +146,19 @@ export function pairFeatures({ words, meaning, distinctive, gapDays, otherLang, 
   ];
 }
 
+// Paires de langues différentes qui citent le même lieu : « deux ours polaires
+// abattus en Islande » et « polar bears killed in Iceland » n'ont aucun mot commun.
+function* sharedPlacePairs(articles, places) {
+  const index = new Map();
+  places.forEach(({ countries, precise }, i) => {
+    for (const key of [...countries, ...precise]) {
+      if (!index.has(key)) index.set(key, []);
+      index.get(key).push(i);
+    }
+  });
+  for (const [i, j] of pairsWithin(index, 1500)) if (articles[i].lang !== articles[j].lang) yield [i, j];
+}
+
 export function* candidatePairs(articles, vectors, meaningVectors) {
   const df = documentFrequencies(vectors);
   const n = articles.length;
@@ -150,15 +167,11 @@ export function* candidatePairs(articles, vectors, meaningVectors) {
   const places = placeSets(articles);
   const isDistinctive = (t) => Math.log(1 + n / df.get(t)) > 0.45 * Math.log(n);
   const distinctive = vectors.map((v) => new Set([...v.keys()].filter(isDistinctive)));
-  for (const [i, j] of sharedTermPairs(vectors, df, { terms: 18, maxPosting: 600 })) {
-    const words = cosine(vectors[i], vectors[j]);
-    if (words < 0.04) continue;
-    const meaning = meaningOf(i, j);
-    if (meaning < 0.1 && words < 0.3) continue;
+  const describe = (i, j, words, meaning) => {
     const [small, large] = distinctive[i].size < distinctive[j].size ? [distinctive[i], distinctive[j]] : [distinctive[j], distinctive[i]];
     let shared = 0;
     for (const t of small) if (large.has(t)) shared++;
-    yield [i, j, pairFeatures({
+    return [i, j, pairFeatures({
       words, meaning, distinctive: shared,
       gapDays: Math.abs(times[i] - times[j]) / 8.64e7,
       otherLang: articles[i].lang !== articles[j].lang,
@@ -166,6 +179,20 @@ export function* candidatePairs(articles, vectors, meaningVectors) {
       otherPlace: disjoint(places[i].precise, places[j].precise),
       samePlace: [...places[i].precise].some((x) => places[j].precise.has(x)),
     })];
+  };
+  const done = new Set();
+  for (const [i, j] of sharedTermPairs(vectors, df, { terms: 18, maxPosting: 600 })) {
+    const words = cosine(vectors[i], vectors[j]);
+    if (words < 0.04) continue;
+    done.add(i * 1e6 + j);
+    const meaning = meaningOf(i, j);
+    if (meaning < 0.1 && words < 0.3) continue;
+    yield describe(i, j, words, meaning);
+  }
+  for (const [i, j] of sharedPlacePairs(articles, places)) {
+    if (done.has(i * 1e6 + j)) continue;
+    const meaning = meaningOf(i, j);
+    if (meaning >= 0.5) yield describe(i, j, cosine(vectors[i], vectors[j]), meaning);
   }
 }
 
